@@ -1,12 +1,8 @@
 from selenium import webdriver
-from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
-import pdb
 import time
-
-
 
 class InstaAutomation:
     def __init__(self, base_url):
@@ -31,71 +27,113 @@ class InstaAutomation:
         self.username_inp = username_inp 
         self.password_inp = password_inp 
         self.tfa = tfa
-            
+
     def choose_options(self):
         print("#######~~~Options~~~#########")  
-        print("1) Unfollow all users whoes doesn't follow back")  
-        print("2) Unfollow the users whoes doesn't follow back except celebrities")  
-        print("3) Follow back the users whoes follow you")  
+        print("1) Unfollow all users who doesn't follow back")  
+        print("2) Unfollow the users who doesn't follow back except celebrities")  
+        print("3) Follow back the users who follow you")  
         print("4) Unfollow users in given list")  
         print("5) Follow users in given list")
 
         option = int(input("Please select an option: [1-5] "))
 
         if option not in range(1,6):
-            print("Please select an option")
+            print("Please select a valid option.")
             exit()
         self.option = option
-    
+
     def user_option(self):
         # TO-DO : code for all options
         if self.option == 4:
+            self.unfollow_list = []  # <= Add values in this list or from input
             unfollow_list = input("Please provide the users list for unfollow (comma-separated): ")
             self.unfollow_list = list(map(str.strip, unfollow_list.split(',')))
+
         elif self.option == 5:
             follow_list = input("Please provide the users list for unfollow (comma-separated): ")
             self.follow_list = list(map(str.strip, follow_list.split(',')))
-        
+
     def start(self):
         self.driver = webdriver.Chrome()
-        self.driver.get(BASE_URL)
+        self.driver.get(self.base_url)
 
         if self.tfa == "yes":
-            time.sleep(50)
+            time.sleep(5)  # Allowing time for TFA if required
         print("Starting........")
-        
+
     def login(self):
-        username = self.driver.find_element(By.NAME, 'username')
-        password = self.driver.find_element(By.NAME, 'password')
+        print("Waiting for login page to load...")
+        try:
+            # Wait for any overlay (cookie consent, modal) to close if it exists
+            WebDriverWait(self.driver, 40).until(
+                EC.invisibility_of_element_located((By.XPATH, "//div[@role='dialog']"))  # Dialog boxes (e.g., modals)
+            )
+            print("No modal detected, or modal closed.")
+            
+            # Try finding the username field using the updated locators
+            print("Waiting for username field...")
+            # import pdb
+            # pdb.set_trace()
+            username = WebDriverWait(self.driver, 10).until(EC.presence_of_element_located((By.NAME, 'email')))
+            if not username:
+                username = WebDriverWait(self.driver, 10).until(
+                    EC.presence_of_element_located((By.NAME, 'username'))  # Updated to 'username'
+                )
+            
+            print("Username field found.")
+            
+            # Wait for password field using the updated locator
+            password = WebDriverWait(self.driver, 10).until(EC.presence_of_element_located((By.NAME, 'pass')))
+            if not password:
+                password = WebDriverWait(self.driver, 10).until(EC.presence_of_element_located((By.NAME, 'password')))
 
-        username.send_keys(self.username_inp)
-        password.send_keys(self.password_inp)
+            
+            print("Password field found.")
 
-        login_button = self.driver.find_elements(By.CSS_SELECTOR, "button[type='submit']")
+            # Enter credentials
+            username.send_keys(self.username_inp)
+            password.send_keys(self.password_inp)
 
-        for login in login_button:
-            if 'Log in' in login.text :
-                login.click()
-                break
-        time.sleep(5)
-        
+            # Wait for the login button to be clickable
+            print("Waiting for login button...")
+            login_button = WebDriverWait(self.driver, 10).until(EC.element_to_be_clickable((By.XPATH, "//span[contains(text(), 'Log in')]")))
+
+            
+            print("Login button found.")
+            login_button.click()
+            print("Clicked login button.")
+            
+            time.sleep(50)
+
+
+        except Exception as e:
+            print(f"Error during login: {e}")
+            import traceback
+            traceback.print_exc()
+            exit()
+
+
     def start_task(self):
+        print("Starting task........")
+        time.sleep(50)
         if self.option == 4 and self.unfollow_list:
             self.unfollow_users_from_list(self.unfollow_list)
         elif self.option == 5 and self.follow_list:
             self.follow_users_from_list(self.follow_list)
-        
-    def unfollow_users_from_list(self,unfollow_list):
+
+    def unfollow_users_from_list(self, unfollow_list):
         except_list = []
         for usr in unfollow_list:
-            print("user profile url ::: ",f'{BASE_URL}{usr}')
-            self.driver.get(f'{BASE_URL}{usr}')
-
+            print("user profile url ::: ", f'{self.base_url}{usr}')
+            self.driver.get(f'{self.base_url}{usr}')
             time.sleep(2)
-            WebDriverWait(self.driver, 10).until(            
+
+            # Wait for the body tag to load completely
+            WebDriverWait(self.driver, 10).until(
                 EC.presence_of_element_located((By.TAG_NAME, 'body'))
             )
-            
+
             buttons = self.driver.find_elements(By.TAG_NAME, 'button')
             for button in buttons:
                 try:
@@ -108,34 +146,35 @@ class InstaAutomation:
                         print(f"Clicked 'Unfollow' button for user: {usr}")
 
                 except Exception as e:
-                    print("Eror:::",e)
+                    print("Error:::", e)
                     except_list.append(usr)
                     pass
-        print("Some Exceptions occured users >>>",except_list)
-        
-    def follow_users_from_list(self,follow_list):
+        print("Some exceptions occurred for users >>>", except_list)
+
+    def follow_users_from_list(self, follow_list):
         except_list = []
         for usr in follow_list:
-            print("user profile url ::: ",f'{BASE_URL}{usr}')
-            self.driver.get(f'{BASE_URL}{usr}')
-
+            print("user profile url ::: ", f'{self.base_url}{usr}')
+            self.driver.get(f'{self.base_url}{usr}')
             time.sleep(2)
-            WebDriverWait(self.driver, 10).until(            
+
+            # Wait for the body tag to load completely
+            WebDriverWait(self.driver, 10).until(
                 EC.presence_of_element_located((By.TAG_NAME, 'body'))
             )
-            
+
             buttons = self.driver.find_elements(By.TAG_NAME, 'button')
             for button in buttons:
-                try:                        
+                try:
                     if 'Follow' in button.text:
                         button.click()
-                        print(f"Clicked 'follow' button for user: {usr}")
+                        print(f"Clicked 'Follow' button for user: {usr}")
                 except Exception as e:
-                    print("Eror:::",e)
+                    print("Error:::", e)
                     except_list.append(usr)
                     pass
-        print("Some Exceptions occured users >>>",except_list)
-        
+        print("Some exceptions occurred for users >>>", except_list)
+
     def close(self):
         self.driver.quit()
 
