@@ -13,7 +13,7 @@ class InstaAutomation:
         self.start()
         self.login()
         self.start_task()
-        
+
     def user_input(self):
         username_inp = input("Enter Username: ")
         password_inp = input("Enter Password: ")
@@ -46,9 +46,10 @@ class InstaAutomation:
     def user_option(self):
         # TO-DO : code for all options
         if self.option == 4:
-            self.unfollow_list = []  # <= Add values in this list or from input
-            unfollow_list = input("Please provide the users list for unfollow (comma-separated): ")
-            self.unfollow_list = list(map(str.strip, unfollow_list.split(',')))
+            # unfollow_list = input("Please provide the users list for unfollow (comma-separated): ")
+            # self.unfollow_list = list(map(str.strip, unfollow_list.split(',')))
+            self.unfollow_list = []
+
 
         elif self.option == 5:
             follow_list = input("Please provide the users list for unfollow (comma-separated): ")
@@ -144,7 +145,6 @@ class InstaAutomation:
                         )
                         unfollow_span.click()
                         print(f"Clicked 'Unfollow' button for user: {usr}")
-
                 except Exception as e:
                     print("Error:::", e)
                     except_list.append(usr)
