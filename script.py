@@ -1,3 +1,4 @@
+import json
 from selenium import webdriver
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait
@@ -43,9 +44,32 @@ class InstaAutomation:
             exit()
         self.option = option
 
+    def extract_users_from_json(self, file_path, relationships_key):
+        try:
+            with open(file_path, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+            users = set()
+            for entry in data.get(relationships_key, []):
+                for item in entry.get('string_list_data', []):
+                    value = item.get('value')
+                    if value:
+                        users.add(value)
+            return users
+        except (FileNotFoundError, json.JSONDecodeError, KeyError) as e:
+            print(f"Error reading {file_path}: {e}")
+            exit()
+
     def user_option(self):
         # TO-DO : code for all options
-        if self.option == 4:
+        if self.option == 1 or self.option == 2:
+            following_path = input("Please provide the path to following.json: ")
+            followers_path = input("Please provide the path to followers.json: ")
+            following = self.extract_users_from_json(following_path, "relationships_following")
+            followers = self.extract_users_from_json(followers_path, "relationships_followers")
+            self.unfollow_list = sorted(following - followers)
+            print(f"Found {len(self.unfollow_list)} users who don't follow back.")
+
+        elif self.option == 4:
             # unfollow_list = input("Please provide the users list for unfollow (comma-separated): ")
             # self.unfollow_list = list(map(str.strip, unfollow_list.split(',')))
             self.unfollow_list = []
@@ -118,7 +142,7 @@ class InstaAutomation:
     def start_task(self):
         print("Starting task........")
         time.sleep(50)
-        if self.option == 4 and self.unfollow_list:
+        if self.option in (1, 2, 4) and self.unfollow_list:
             self.unfollow_users_from_list(self.unfollow_list)
         elif self.option == 5 and self.follow_list:
             self.follow_users_from_list(self.follow_list)
