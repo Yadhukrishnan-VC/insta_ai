@@ -1,0 +1,274 @@
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  background: #fafafa;
+  color: #262626;
+}
+
+/* ---------- Login page ---------- */
+.login-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 32px;
+  min-height: 100vh;
+}
+
+.login-box,
+.signup-box,
+.app-box {
+  width: 350px;
+  background: #fff;
+  border: 1px solid #dbdbdb;
+  border-radius: 1px;
+  padding: 20px 40px;
+  margin-bottom: 10px;
+}
+
+.login-box { padding-top: 34px; }
+.signup-box { padding: 20px 40px; text-align: center; font-size: 14px; }
+.signup-box a, .forgot { color: #0095f6; text-decoration: none; }
+
+.ig-logo {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 24px;
+}
+
+.login-box form input,
+.ig-select {
+  width: 100%;
+  height: 38px;
+  border: 1px solid #dbdbdb;
+  border-radius: 3px;
+  background: #fafafa;
+  padding: 9px 8px;
+  font-size: 14px;
+  margin-bottom: 6px;
+  outline: none;
+}
+.login-box form input:focus {
+  border-color: #a8a8a8;
+  background: #fff;
+}
+
+.ig-btn {
+  width: 100%;
+  height: 38px;
+  border: none;
+  border-radius: 8px;
+  background: #0095f6;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  margin-top: 10px;
+}
+.ig-btn:hover { background: #1877f2; }
+.ig-btn:disabled { opacity: 0.5; cursor: default; }
+.ig-btn.wide { width: 100%; margin-top: 20px; }
+
+.divider {
+  display: flex;
+  align-items: center;
+  margin: 18px 0;
+  color: #8e8e8e;
+  font-size: 13px;
+  font-weight: 600;
+}
+.divider::before, .divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: #dbdbdb;
+}
+.divider span { padding: 0 18px; }
+
+.fb-link {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  color: #385185;
+  font-weight: 600;
+  font-size: 14px;
+  text-decoration: none;
+  margin-bottom: 18px;
+}
+
+.forgot {
+  display: block;
+  text-align: center;
+  font-size: 12px;
+}
+
+.app-box {
+  border: none;
+  background: transparent;
+  text-align: center;
+  font-size: 14px;
+  padding-bottom: 8px;
+}
+.store-badges { display: flex; justify-content: center; gap: 8px; margin-top: 16px; }
+.store-badges svg { display: block; }
+
+.login-footer {
+  width: 100%;
+  margin-top: auto;
+  padding: 24px;
+  text-align: center;
+  font-size: 12px;
+  color: #8e8e8e;
+  line-height: 22px;
+}
+
+/* ---------- Dashboard / Status ---------- */
+.ig-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: #fff;
+  border-bottom: 1px solid #dbdbdb;
+}
+.ig-header-inner {
+  max-width: 975px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 20px;
+}
+.ig-header .ig-logo { margin: 0; }
+.header-actions { display: flex; align-items: center; gap: 14px; }
+.avatar {
+  width: 32px; height: 32px;
+  border-radius: 50%;
+  background: linear-gradient(45deg, #f09433, #e6683c, #dc2743, #cc2366, #bc1888);
+  color: #fff;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 600; font-size: 14px;
+}
+.logout-link {
+  color: #0095f6;
+  text-decoration: none;
+  font-size: 14px;
+}
+
+.dash-wrap {
+  max-width: 500px;
+  margin: 40px auto;
+  padding: 0 16px;
+}
+.card {
+  background: #fff;
+  border: 1px solid #dbdbdb;
+  border-radius: 1px;
+  padding: 30px;
+}
+.card h2 { font-size: 20px; margin-bottom: 20px; }
+
+.field-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: #8e8e8e;
+  margin: 14px 0 6px;
+}
+.ig-select {
+  margin-bottom: 0;
+  background: #fff;
+  cursor: pointer;
+}
+input[type="file"] {
+  font-size: 13px;
+  padding: 8px 0;
+}
+.error {
+  color: #ed4956;
+  font-size: 14px;
+  margin-bottom: 12px;
+}
+
+.status-line { color: #8e8e8e; font-size: 14px; margin-bottom: 12px; }
+.progress {
+  height: 6px;
+  background: #efefef;
+  border-radius: 3px;
+  overflow: hidden;
+  margin-bottom: 16px;
+}
+.progress-bar {
+  height: 100%;
+  width: 0;
+  background: #0095f6;
+  transition: width 0.4s ease;
+}
+.log {
+  max-height: 360px;
+  overflow-y: auto;
+  background: #fafafa;
+  border: 1px solid #efefef;
+  border-radius: 4px;
+  padding: 12px;
+  font-family: "SF Mono", Menlo, Consolas, monospace;
+  font-size: 12px;
+}
+.log-line { padding: 2px 0; word-break: break-all; }
+
+/* ---------- Review page ---------- */
+.review-wrap {
+  max-width: 975px;
+  margin: 40px auto;
+  padding: 0 16px;
+}
+.user-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.user-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 10px;
+  border: 1px solid #dbdbdb;
+  border-radius: 8px;
+  cursor: pointer;
+  background: #fff;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+.user-tile:hover { border-color: #a8a8a8; }
+.user-tile:has(input:checked) {
+  border-color: #ed4956;
+  background: #fff3f5;
+}
+.user-tile input[type="checkbox"] {
+  align-self: flex-start;
+  transform: scale(1.3);
+  accent-color: #ed4956;
+}
+.user-pic {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #efefef;
+}
+.user-pic-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(45deg, #f09433, #e6683c, #dc2743, #cc2366, #bc1888);
+  color: #fff;
+  font-weight: 600;
+  font-size: 22px;
+}
+.user-name {
+  font-size: 13px;
+  font-weight: 500;
+  word-break: break-all;
+  text-align: center;
+}

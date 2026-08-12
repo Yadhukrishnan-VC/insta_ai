@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Instagram</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23d62976' d='M12 2.2c3.2 0 3.6 0 4.8.1 1.2.1 1.9.2 2.3.4.6.2 1 .5 1.4.9.4.4.7.8.9 1.4.2.4.4 1.1.4 2.3.1 1.2.1 1.6.1 4.8s0 3.6-.1 4.8c-.1 1.2-.2 1.9-.4 2.3-.2.6-.5 1-.9 1.4-.4.4-.8.7-1.4.9-.4.2-1.1.4-2.3.4-1.2.1-1.6.1-4.8.1s-3.6 0-4.8-.1c-1.2-.1-1.9-.2-2.3-.4-.6-.2-1-.5-1.4-.9-.4-.4-.7-.8-.9-1.4-.2-.4-.4-1.1-.4-2.3-.1-1.2-.1-1.6-.1-4.8s0-3.6.1-4.8c.1-1.2.2-1.9.4-2.3.2-.6.5-1 .9-1.4.4-.4.8-.7 1.4-.9.4-.2 1.1-.4 2.3-.4 1.2-.1 1.6-.1 4.8-.1M12 0C8.7 0 8.3 0 7 .1 5.8.2 5 .3 4.2.6 3.4.9 2.6 1.3 2 2S.9 3.4.6 4.2C.3 5 0 5.8 0 7 0 8.3 0 8.7 0 12s0 3.7.1 5c.1 1.2.2 2 .6 2.8.3.8.7 1.6 1.4 2.2.6.6 1.4 1 2.2 1.4.8.3 1.6.5 2.8.6 1.3.1 1.7.1 5 .1s3.7 0 5-.1c1.2-.1 2-.2 2.8-.6.8-.3 1.6-.7 2.2-1.4.6-.6 1-1.4 1.4-2.2.3-.8.5-1.6.6-2.8.1-1.3.1-1.7.1-5s0-3.7-.1-5c-.1-1.2-.2-2-.6-2.8-.3-.8-.7-1.6-1.4-2.2C21.6 1 20.8.6 20 .3 19.2.1 18.4 0 17.2 0 15.7 0 15.3 0 12 0zm0 5.8a6.2 6.2 0 1 0 0 12.4 6.2 6.2 0 0 0 0-12.4zm0 10.2a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm6.4-10.4a1.4 1.4 0 1 1-2.8 0 1.4 1.4 0 0 1 2.8 0z'/%3E%3C/svg%3E">
+</head>
+<body>
+  <header class="ig-header">
+    <div class="ig-header-inner">
+      <span class="ig-logo">
+        <svg width="103" height="29" viewBox="0 0 103 29"><text x="0" y="25" font-family="'Instagram Sans', 'Segoe UI', sans-serif" font-size="28" font-weight="600" fill="#262626">Instagram</text></svg>
+      </span>
+      <div class="header-actions">
+        <a href="{{ url_for('dashboard') }}" class="logout-link">Back</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="dash-wrap">
+    <div class="card">
+      <h2 id="job-title">Running...</h2>
+      <p class="status-line" id="job-status">status: running</p>
+      <div class="progress"><div class="progress-bar" id="progress-bar"></div></div>
+      <div class="log" id="log"></div>
+    </div>
+  </main>
+
+  <script>
+    const jobId = "{{ job_id }}";
+    function poll() {
+      fetch('/job/' + jobId).then(r => r.json()).then(data => {
+        const log = document.getElementById('log');
+        const status = document.getElementById('job-status');
+        const bar = document.getElementById('progress-bar');
+        log.innerHTML = data.messages.map(m => `<div class="log-line">${escapeHtml(m)}</div>`).join('');
+        log.scrollTop = log.scrollHeight;
+        if (data.status === 'completed') {
+          status.textContent = 'status: completed';
+          bar.style.width = '100%';
+          document.getElementById('job-title').textContent = 'Task completed';
+          return;
+        }
+        if (data.status === 'failed') {
+          status.textContent = 'status: failed';
+          document.getElementById('job-title').textContent = 'Task failed';
+          bar.style.width = '100%';
+          return;
+        }
+        setTimeout(poll, 1500);
+      }).catch(() => setTimeout(poll, 2000));
+    }
+    function escapeHtml(s) {
+      return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+    poll();
+  </script>
+</body>
+</html>
