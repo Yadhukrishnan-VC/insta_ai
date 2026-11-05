@@ -128,6 +128,67 @@ class InstaAutomation:
                 continue
         return None
 
+    _PROFILE_STATE_JS = """
+        const url = (location.href || '').toLowerCase();
+        if (['/accounts/login', '/challenge', '/emailsignup', '/accounts/suspended']
+                .some(m => url.includes(m))) return 'unavailable';
+
+        const body = document.body ? (document.body.innerText || '') : '';
+        const missing = [
+            "Sorry, this page isn't available",
+            "Sorry, this page isn’t available",
+            "The link you followed may be broken",
+            "User not found",
+            "Account not found",
+            "Page not found",
+        ];
+        if (missing.some(m => body.includes(m))) return 'unavailable';
+
+        const root = document.querySelector('header')
+            || document.querySelector('main')
+            || document.body;
+        if (!root) return 'loading';
+        for (const el of root.querySelectorAll('button, div[role="button"]')) {
+            if (!el.getClientRects().length) continue;
+            const text = (el.innerText || el.textContent || '').trim().toLowerCase();
+            if (text.includes('following')) return 'following';
+            if (text.includes('requested')) return 'requested';
+            if (text === 'follow' || text.includes('follow back')) return 'follow';
+        }
+        return 'loading';
+    """
+
+    def _profile_state(self):
+        """Return 'following', 'follow', 'unavailable' or 'loading' in one round-trip."""
+        try:
+            return self.driver.execute_script(self._PROFILE_STATE_JS)
+        except Exception:
+            return 'loading'
+
+    def _find_profile_action_button(self, state):
+        """Return the profile's Following button or Follow/Follow Back button."""
+        try:
+            return self.driver.execute_script(
+                """
+                const want = arguments[0];
+                const root = document.querySelector('header')
+                    || document.querySelector('main')
+                    || document.body;
+                if (!root) return null;
+                for (const el of root.querySelectorAll('button, div[role="button"]')) {
+                    if (!el.getClientRects().length) continue;
+                    const text = (el.innerText || el.textContent || '').trim().toLowerCase();
+                    if (want === 'following' && text.includes('following')) return el;
+                    if (want === 'follow' && (text === 'follow'
+                        || text.includes('follow back'))) return el;
+                }
+                return null;
+                """,
+                state,
+            )
+        except Exception:
+            return None
+
     def _profile_header(self):
         for header in self.driver.find_elements(By.TAG_NAME, 'header'):
             try:
@@ -165,30 +226,15 @@ class InstaAutomation:
             time.sleep(0.3)
         return False
 
-    def _wait_for_follow_button(self, timeout=15):
-        """Wait until the profile header renders its Follow/Following button."""
-        deadline = time.time() + timeout
-        while time.time() < deadline:
-            if self._profile_unavailable():
-                return None
-            header = self._profile_header()
-            button = self._find_button_with_text("Following", root=header)
-            if button:
-                return button
-            button = self._find_button_with_text("Follow", root=header)
-            if button:
-                return button
-            time.sleep(0.3)
-        return None
-
     def _wait_for_unfollowed_state(self, timeout=10):
-        """Return True once the header no longer offers 'Following'."""
+        """Return True once the header swaps 'Following' for 'Follow'."""
         deadline = time.time() + timeout
         while time.time() < deadline:
-            header = self._profile_header()
-            if not self._find_button_with_text("Following", root=header):
-                if self._find_button_with_text("Follow", root=header):
-                    return True
+            state = self._profile_state()
+            if state == 'follow':
+                return True
+            if state == 'unavailable':
+                return False
             time.sleep(0.3)
         return False
 
@@ -205,67 +251,56 @@ class InstaAutomation:
             return False
 
     def _dismiss_dialogs(self):
-        for text in ("Not Now", "Not now", "Skip", "Close"):
-            try:
-                self._click_by_text(text, timeout=2)
-            except Exception:
-                pass
+        # A single immediate lookup; no per-text waits (that was very slow).
+        xpath = (
+            "//button[normalize-space(.)='Not Now' or normalize-space(.)='Not now' "
+            "or normalize-space(.)='Skip' or normalize-space(.)='Close'] | "
+            "//div[@role='button'][normalize-space(.)='Not Now' "
+            "or normalize-space(.)='Not now' or normalize-space(.)='Skip' "
+            "or normalize-space(.)='Close']"
+        )
+        try:
+            for button in self.driver.find_elements(By.XPATH, xpath):
+                try:
+                    if button.is_displayed():
+                        self._js_click(button)
+                        break
+                except Exception:
+                    continue
+        except Exception:
+            pass
 
     def _profile_unavailable(self):
         """True when the current page is not a usable profile (missing/login wall)."""
-        url = (self.driver.current_url or '').lower()
-        if any(marker in url for marker in
-               ('/accounts/login', '/challenge', '/emailsignup', '/accounts/suspended')):
-            return True
-        try:
-            body = self.driver.find_element(By.TAG_NAME, 'body').text
-        except Exception:
-            return False
-        markers = (
-            "Sorry, this page isn't available",
-            "Sorry, this page isn’t available",
-            "The link you followed may be broken",
-            "User not found",
-            "Account not found",
-            "Page not found",
-        )
-        return any(marker in body for marker in markers)
+        return self._profile_state() == 'unavailable'
 
-    def _open_profile(self, usr):
-        """Open a profile. Returns False if it does not exist / cannot be fetched."""
+    def _open_profile(self, usr, timeout=12):
+        """Open a profile and return its header state.
+
+        Returns 'following', 'follow', 'unavailable' or 'loading'.
+        """
         url = f'{self.base_url}{usr}'
         print("user profile url ::: ", url)
         try:
             self.driver.get(url)
         except Exception as e:
             print(f"Could not open {usr}: {e}")
-            return False
+            return 'unavailable'
 
-        try:
-            WebDriverWait(self.driver, 15).until(
-                EC.presence_of_element_located((By.TAG_NAME, 'body'))
-            )
-        except Exception:
-            pass
-
-        # Instagram is a SPA: wait for the header, but bail out early when
-        # the profile does not exist or the session hit a login/challenge wall.
-        deadline = time.time() + 15
+        deadline = time.time() + timeout
+        state = 'loading'
         while time.time() < deadline:
-            if self._profile_unavailable():
-                print(f"Profile not available for {usr}; skipping.")
-                return False
-            headers = self.driver.find_elements(By.TAG_NAME, 'header')
-            if any(h.is_displayed() for h in headers):
+            state = self._profile_state()
+            if state != 'loading':
                 break
-            time.sleep(0.3)
+            time.sleep(0.25)
+
+        if state == 'unavailable':
+            print(f"Profile not available for {usr}; skipping.")
+            return state
 
         self._dismiss_dialogs()
-        time.sleep(1)
-        if self._profile_unavailable():
-            print(f"Profile not available for {usr}; skipping.")
-            return False
-        return True
+        return state
 
     def user_input(self):
         username_inp = input("Enter Username: ")
@@ -320,6 +355,8 @@ class InstaAutomation:
             self.follow_list = [u.strip() for u in follow_list.split(',') if u.strip()]
 
     def start(self):
+        # Keep the default (normal) page-load strategy so the login/2FA flow
+        # gets the full time it needs to render.
         self.driver = webdriver.Chrome()
         self.driver.get(self.base_url)
 
@@ -380,6 +417,13 @@ class InstaAutomation:
         url = self.driver.current_url or ''
         if 'accounts/login' in url or 'challenge' in url or 'twofactor' in url:
             return False
+        # Never treat the session as logged in while the 2FA/OTP step is
+        # still on screen - the user (or auto-fill) needs time to enter it.
+        try:
+            if self.driver.find_elements(By.NAME, 'verificationCode'):
+                return False
+        except Exception:
+            pass
         try:
             self.driver.find_element(By.NAME, 'username')
             return False  # Still showing the login form
@@ -426,9 +470,33 @@ class InstaAutomation:
             "Otherwise, check your credentials."
         )
 
+    def _wait_for_authenticated(self, timeout=60):
+        """Wait until the logged-in Instagram UI is ready before doing actions."""
+        indicators = (
+            "svg[aria-label='Home']",
+            "a[href='/direct/inbox/']",
+            "a[href^='/explore/']",
+        )
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            if self._is_logged_in():
+                for selector in indicators:
+                    try:
+                        elements = self.driver.find_elements(By.CSS_SELECTOR, selector)
+                    except Exception:
+                        continue
+                    if any(el.is_displayed() for el in elements):
+                        return True
+            time.sleep(0.5)
+        return False
+
     def start_task(self):
         print("Starting task........")
         self._status("Starting task...")
+        if not self._wait_for_authenticated(timeout=60):
+            self._status("Login was not confirmed; aborting task.")
+            print("Not authenticated after login; aborting task.")
+            return
         self._dismiss_dialogs()
         if self.option in (1, 2, 4) and self.unfollow_list:
             self.unfollow_users_from_list(self.unfollow_list)
@@ -446,7 +514,8 @@ class InstaAutomation:
                 continue
             self._status(f"Unfollowing ({i}/{len(unfollow_list)}): {usr}")
             try:
-                if not self._open_profile(usr):
+                state = self._open_profile(usr)
+                if state == 'unavailable':
                     continue
 
                 if self._is_action_blocked():
@@ -455,17 +524,23 @@ class InstaAutomation:
                     except_list.extend(unfollow_list[i - 1:])
                     break
 
-                # Wait for the header to render instead of checking immediately.
-                button = self._wait_for_follow_button()
-                if not button:
-                    if self._profile_unavailable():
-                        print(f"Profile not available for {usr}; skipping.")
-                    else:
-                        print(f"Profile button never appeared for {usr}; skipping.")
-                        except_list.append(usr)
+                # 'follow' means a Follow/Follow Back button is present, so this
+                # user is not being followed and there is nothing to unfollow.
+                if state == 'follow':
+                    print(f"Follow button present for {usr}; skipping.")
                     continue
-                if "Following" not in (button.text or ""):
-                    print(f"Not following {usr} anymore; skipping.")
+                if state == 'requested':
+                    print(f"Follow request already pending for {usr}; skipping.")
+                    continue
+                if state != 'following':
+                    print(f"Profile button never appeared for {usr}; skipping.")
+                    except_list.append(usr)
+                    continue
+
+                button = self._find_profile_action_button('following')
+                if not button:
+                    print(f"Could not find the 'Following' button for {usr}; skipping.")
+                    except_list.append(usr)
                     continue
 
                 self._js_click(button)
@@ -506,16 +581,20 @@ class InstaAutomation:
         for i, usr in enumerate(follow_list, start=1):
             self._status(f"Following ({i}/{len(follow_list)}): {usr}")
             try:
-                if not self._open_profile(usr):
+                state = self._open_profile(usr)
+                if state == 'unavailable':
                     continue
-                button = self._wait_for_follow_button()
+                if state in ('following', 'requested'):
+                    print(f"Already following or requested {usr}; skipping.")
+                    continue
+                if state != 'follow':
+                    print(f"Profile button never appeared for {usr}; skipping.")
+                    except_list.append(usr)
+                    continue
+                button = self._find_profile_action_button('follow')
                 if not button:
-                    if not self._profile_unavailable():
-                        print(f"Profile button never appeared for {usr}; skipping.")
-                        except_list.append(usr)
-                    continue
-                if "Following" in (button.text or ""):
-                    print(f"Already following {usr}; skipping.")
+                    print(f"Could not find the 'Follow' button for {usr}; skipping.")
+                    except_list.append(usr)
                     continue
                 self._js_click(button)
                 print(f"Followed user: {usr}")
